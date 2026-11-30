@@ -169,7 +169,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(asset(request));
     return;
   }
-  if (/^/food/jp/d{4}.json$/.test(url.pathname)) {
+  if (/^\/food\/jp\/\d{4}\.json$/.test(url.pathname)) {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
