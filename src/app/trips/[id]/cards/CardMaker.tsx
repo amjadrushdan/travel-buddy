@@ -83,8 +83,9 @@ export function CardMaker({
   );
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [prepared, setPrepared] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const ready = useRef<File | null>(null);
 
   const dayPhotos = all.filter((p) => dayOfPhoto(p) === day);
   // One day: by default the first photo of up to 3 different stops, in order.
@@ -93,6 +94,7 @@ export function CardMaker({
     : spread(dayPhotos.filter((p, k, arr) => arr.findIndex((q) => q.item_id === p.item_id) === k), 3).map((p) => p.id);
   const chosen = style === "day" ? dayPicked : picked[style];
   const meta = STYLES.find((s) => s.id === style)!;
+  const fileName = `${trip.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}-${style}.jpg`;
 
   const caption = (p: StopPhoto, withTime: boolean) => {
     const it = p.item_id ? itemOf.get(p.item_id) : undefined;
@@ -157,6 +159,18 @@ export function CardMaker({
               : { style: "stack", shots, caption: s.caption, name: s.name, stamp: s.stamp };
         drawCard(canvas.current, input, family, SANS);
         setError(null);
+        // Have the image file ready before the tap on Share.
+        ready.current = null;
+        setPrepared(false);
+        canvas.current.toBlob(
+          (b) => {
+            if (stop || !b) return;
+            ready.current = new File([b], fileName, { type: "image/jpeg" });
+            setPrepared(true);
+          },
+          "image/jpeg",
+          0.92,
+        );
       } catch (e) {
         if (!stop) setError((e as Error).message);
       }
@@ -164,7 +178,7 @@ export function CardMaker({
     return () => {
       stop = true;
     };
-  }, [spec, all, trip.id]);
+  }, [spec, all, trip.id, fileName]);
 
   function toggle(id: string) {
     setPicked((cur) => {
@@ -177,35 +191,32 @@ export function CardMaker({
     });
   }
 
-  async function blob(): Promise<File> {
-    const b = await new Promise<Blob | null>((r) => canvas.current!.toBlob(r, "image/jpeg", 0.92));
-    if (!b) throw new Error("Couldn't make the image.");
-    const name = `${trip.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}-${style}.jpg`;
-    return new File([b], name, { type: "image/jpeg" });
-  }
-
+  // Called straight from the tap, with the file already made, so the phone still counts it as
+  // the user's own action and opens the share sheet.
   async function share() {
-    setBusy(true);
+    const file = ready.current;
+    if (!file) return;
+    if (!navigator.canShare?.({ files: [file] })) return save();
     try {
-      const file = await blob();
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-      else save(file);
+      await navigator.share({ files: [file] });
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
-    } finally {
-      setBusy(false);
+      const name = (e as Error).name;
+      if (name === "AbortError") return; // closed the share sheet
+      if (name === "NotAllowedError") return save();
+      setError("Couldn't open sharing. Use Save image instead.");
     }
   }
 
-  function save(file?: File) {
-    (file ? Promise.resolve(file) : blob()).then((f) => {
-      const url = URL.createObjectURL(f);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = f.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    });
+  // A data: link, not a blob: one. Android's download manager reads the link after the tap,
+  // and a blob: link that's already been let go fails there as "Network error".
+  function save() {
+    if (!canvas.current) return;
+    const a = document.createElement("a");
+    a.href = canvas.current.toDataURL("image/jpeg", 0.92);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   const { w, h } = CARD_SIZE[style];
@@ -265,10 +276,10 @@ export function CardMaker({
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={busy} onClick={share} className="rounded-sm bg-ink p-[13px] text-[15px] font-semibold text-white">
-              {busy ? "Preparing…" : "Share"}
+            <button type="button" disabled={!prepared} onClick={share} className="rounded-sm bg-ink p-[13px] text-[15px] font-semibold text-white disabled:opacity-60">
+              {prepared ? "Share" : "Preparing…"}
             </button>
-            <button type="button" disabled={busy} onClick={() => save()} className="rounded-sm border border-line bg-surface p-[13px] text-[15px] font-semibold">
+            <button type="button" disabled={!prepared} onClick={save} className="rounded-sm border border-line bg-surface p-[13px] text-[15px] font-semibold">
               Save image
             </button>
           </div>
