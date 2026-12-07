@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { dayParts, formatDay, localTime, localToday, shortTime } from "@/lib/format";
 import { LinkedText } from "@/components/LinkedText";
 import { EscClose } from "@/components/ui";
@@ -156,7 +157,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
   if (days.length === 0) {
     return (
       <main className="flex flex-col gap-4 px-5 pt-[calc(26px+env(safe-area-inset-top))] lg:pt-0">
-        <Header tripName={tripName} subtitle="No dates yet" />
+        <Header tripId={tripId} photoCount={photos.length} tripName={tripName} subtitle="No dates yet" />
         <div className="rounded-card border-[1.5px] border-dashed border-line p-5 text-center text-sm text-muted">
           Nothing planned yet.
           {canEdit && " Add the first item and pick its day."}
@@ -176,7 +177,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
     // Desktop: day list on the left, the chosen day on the right. Phone: day chips above the day.
     <main data-two-col className="flex flex-col gap-4 pt-[calc(26px+env(safe-area-inset-top))] lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-4 lg:gap-y-6 lg:pt-0">
       <div className="px-5 lg:col-span-2">
-        <Header tripName={tripName} subtitle={`${days.length} ${days.length === 1 ? "day" : "days"}`} />
+        <Header tripId={tripId} photoCount={photos.length} tripName={tripName} subtitle={`${days.length} ${days.length === 1 ? "day" : "days"}`} />
       </div>
 
       <div ref={chipsRef} className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pb-0.5 lg:hidden" role="tablist" aria-label="Days">
@@ -592,13 +593,42 @@ function DayTitleSheet({
   );
 }
 
-function Header({ tripName, subtitle }: { tripName: string; subtitle: string }) {
+function Header({ tripId, tripName, subtitle, photoCount }: { tripId: string; tripName: string; subtitle: string; photoCount: number }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-1">
-      <span className="label">
-        {tripName} · {subtitle}
-      </span>
-      <h1 className="page-title">Plan</h1>
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="label">
+          {tripName} · {subtitle}
+        </span>
+        <h1 className="page-title">Plan</h1>
+      </div>
+      <div className="relative flex-none">
+        <button
+          type="button"
+          aria-label="More"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex size-9 items-center justify-center rounded-full border border-line bg-surface text-lg leading-none"
+        >
+          <span aria-hidden>⋯</span>
+        </button>
+        {open && (
+          <>
+            <EscClose onClose={() => setOpen(false)} />
+            <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+            <div role="menu" className="absolute top-11 right-0 z-40 flex w-60 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-[0_12px_32px_rgba(0,0,0,.14)]">
+              <Link role="menuitem" href={`/trips/${tripId}/cards`} className="flex flex-col gap-0.5 px-4 py-3 active:bg-bg">
+                <span className="text-[15px] font-semibold">Make a photo card</span>
+                <span className="text-[12px] text-muted">
+                  {photoCount ? `From ${photoCount} ${photoCount === 1 ? "photo" : "photos"} on the plan` : "Add photos to stops first"}
+                </span>
+              </Link>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

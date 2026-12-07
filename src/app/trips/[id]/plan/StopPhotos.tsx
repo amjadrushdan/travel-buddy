@@ -32,6 +32,16 @@ function CameraIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+function GalleryIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m20.5 16-4.5-4.5-8 8" />
+    </svg>
+  );
+}
+
 /** Upload one picked file: shrink twice, save the row, then the two files. */
 async function addOne(tripId: string, itemId: string, file: File): Promise<void> {
   const src = await decodePhoto(file);
@@ -122,7 +132,10 @@ export function StopPhotos({
   );
 }
 
-/** The camera button for a stop. Picks up to 10 photos and uploads them one by one. */
+/**
+ * The camera button for a stop. Asks: take a photo now, or choose up to 10 from the phone; then
+ * uploads them one by one.
+ */
 export function AddPhotosButton({
   tripId,
   itemId,
@@ -138,7 +151,9 @@ export function AddPhotosButton({
 }) {
   const router = useRouter();
   const online = useOnline();
-  const input = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [, start] = useTransition();
   const room = PHOTOS_PER_STOP - count;
@@ -177,13 +192,54 @@ export function AddPhotosButton({
       <button
         type="button"
         disabled={!!busy || !online}
-        onClick={() => input.current?.click()}
+        onClick={() => setAsk(true)}
         aria-label={online ? `Add photos to ${title}` : "You're offline"}
         className="mt-1.5 flex size-8 items-center justify-center rounded-full border border-line bg-surface text-muted active:bg-bg"
       >
         {busy ? <span className="font-mono text-[10px] font-semibold text-ink">{busy}</span> : <CameraIcon />}
       </button>
-      <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+      <input ref={library} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
+      {ask && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 lg:items-center lg:p-6" onClick={() => setAsk(false)}>
+          <div
+            role="dialog"
+            aria-label={`Add photos to ${title}`}
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-[480px] flex-col gap-2.5 rounded-t-[22px] bg-bg px-5 pt-5 pb-[max(28px,env(safe-area-inset-bottom))] text-ink lg:max-w-[420px] lg:rounded-[22px] lg:pb-6"
+          >
+            <div className="mx-auto h-1 w-10 rounded-full bg-line lg:hidden" />
+            <EscClose onClose={() => setAsk(false)} />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xl font-bold">Add photos</span>
+              <span className="truncate text-sm text-muted">{title}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAsk(false);
+                camera.current?.click();
+              }}
+              className="flex items-center gap-3 rounded-sm bg-ink p-[15px] text-base font-semibold text-white"
+            >
+              <CameraIcon size={20} />
+              Take photo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAsk(false);
+                library.current?.click();
+              }}
+              className="flex items-center gap-3 rounded-sm border border-line bg-surface p-[15px] text-base font-semibold"
+            >
+              <GalleryIcon />
+              Choose from library
+              <span className="ml-auto text-[13px] font-normal text-muted">up to {Math.min(PICK_MAX, room)}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
