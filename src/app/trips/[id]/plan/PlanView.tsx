@@ -138,6 +138,50 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
     setOrder(null);
   }
 
+  // Swipe the day sideways for the previous or next day (phone).
+  const dayPane = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const prevDay = useRef(day);
+  const sheetOpen = !!(sheet || titleSheet || addSheet || routeSheet);
+
+  function onTouchStart(e: React.TouchEvent) {
+    const t = e.touches[0];
+    // Not from the screen edge (Android's back gesture), not inside a sheet or photo viewer
+    // (they're position: fixed), and not while reordering.
+    const edge = t.clientX < 24 || t.clientX > window.innerWidth - 24;
+    const inOverlay = (e.target as Element).closest(".fixed");
+    touch.current = e.touches.length === 1 && !edge && !inOverlay && !reorder && !sheetOpen ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+  }
+
+  function onTouchEnd(e: React.TouchEvent) {
+    const s = touch.current;
+    touch.current = null;
+    if (!s || !day) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    // A clear sideways flick: far enough, mostly horizontal, not a slow drag.
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - s.t > 600) return;
+    const next = days[days.indexOf(day) + (dx < 0 ? 1 : -1)];
+    if (next) pickDay(next);
+  }
+
+  // Slide the new day in from the side it came from.
+  useEffect(() => {
+    const from = prevDay.current;
+    prevDay.current = day;
+    if (!from || !day || from === day || !dayPane.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dir = days.indexOf(day) > days.indexOf(from) ? 1 : -1;
+    dayPane.current.animate(
+      [
+        { transform: `translateX(${dir * 32}px)`, opacity: 0.3 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: 200, easing: "cubic-bezier(.2,.7,.3,1)" },
+    );
+  }, [day, days]);
+
   function move(k: number, dir: -1 | 1) {
     const ids = dayItems.map((it) => it.id);
     const j = k + dir;
@@ -236,7 +280,12 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
         })}
       </nav>
 
-      <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:max-w-[680px]">
+      <div
+        ref={dayPane}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:max-w-[680px]"
+      >
       {day && (
         <div className="flex items-end justify-between gap-2.5 px-5">
           <div className="flex min-w-0 flex-col gap-1">
