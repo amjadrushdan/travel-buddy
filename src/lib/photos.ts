@@ -11,6 +11,10 @@ export const THUMB_MAX_BYTES = 120 * 1024;
 export const PHOTOS_PER_STOP = 20;
 /** Photos picked at once. */
 export const PICK_MAX = 10;
+/** Storage on the free Supabase plan, shared by every trip, cover photo and document. */
+export const STORAGE_BYTES = 1024 ** 3;
+/** Most photos one trip can have (the database checks this too). */
+export const PHOTOS_PER_TRIP = 1500;
 
 export type StopPhoto = {
   id: string;

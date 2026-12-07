@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Caveat } from "next/font/google";
 import { CARD_SIZE, drawCard, type CardInput, type CardStyle, type Shot } from "@/lib/cards/draw";
 import { dayParts, formatDay, shortTime } from "@/lib/format";
-import { photoSrc, type StopPhoto } from "@/lib/photos";
+import { PHOTOS_PER_TRIP, STORAGE_BYTES, photoSrc, type StopPhoto } from "@/lib/photos";
+import type { PhotoUsage } from "@/lib/data/photos";
 
 // The handwriting on the prints. Bundled at build time, like the app's other fonts.
 const caveat = Caveat({ subsets: ["latin"], weight: "600", display: "swap" });
@@ -54,6 +55,7 @@ export function CardMaker({
   titles,
   items,
   photos,
+  usage,
 }: {
   trip: Trip;
   members: number;
@@ -61,6 +63,7 @@ export function CardMaker({
   titles: Record<string, string>;
   items: Item[];
   photos: StopPhoto[];
+  usage: PhotoUsage | null;
 }) {
   const itemOf = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const order = useMemo(() => new Map(items.map((i, k) => [i.id, k])), [items]);
@@ -231,6 +234,8 @@ export function CardMaker({
         <h1 className="page-title">Photo card</h1>
       </div>
 
+      {usage && <StorageLeft usage={usage} />}
+
       {all.length === 0 ? (
         <Link
           href={`/trips/${trip.id}/plan`}
@@ -349,6 +354,55 @@ export function CardMaker({
         </div>
       )}
     </main>
+  );
+}
+
+/** 1536 → "1.5 KB", 3_500_000 → "3.3 MB" */
+function size(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let v = bytes;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u++;
+  }
+  return `${v < 10 && u > 0 ? v.toFixed(1) : Math.round(v)} ${units[u]}`;
+}
+
+/** Full photo + thumbnail, about what a phone photo comes to after shrinking. */
+const TYPICAL_PHOTO_BYTES = 340 * 1024;
+
+/** Photo space left: shared by all trips, so it's the app's total, plus this trip's share. */
+function StorageLeft({ usage }: { usage: PhotoUsage }) {
+  const left = Math.max(0, STORAGE_BYTES - usage.usedBytes);
+  const used = Math.min(1, usage.usedBytes / STORAGE_BYTES);
+  // The trip's own average once there are enough photos to go by.
+  const perPhoto = usage.photos >= 10 ? Math.max(usage.tripBytes / usage.photos, 50 * 1024) : TYPICAL_PHOTO_BYTES;
+  const room = Math.max(0, Math.min(Math.floor(left / perPhoto), PHOTOS_PER_TRIP - usage.photos));
+  const low = used > 0.9;
+  return (
+    <section aria-label="Photo storage" className="flex flex-col gap-2 rounded-card bg-surface p-4 font-sans">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="label">Storage left</span>
+        <span className={`font-mono text-[15px] font-semibold ${low ? "text-bad" : ""}`}>
+          {size(left)} <span className="font-sans text-[13px] font-normal text-muted">of {size(STORAGE_BYTES)}</span>
+        </span>
+      </div>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-line"
+        role="meter"
+        aria-label="Storage used"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(used * 100)}
+      >
+        <div className={`h-full rounded-full ${low ? "bg-bad" : "bg-ink"}`} style={{ width: `${Math.max(used * 100, 1)}%` }} />
+      </div>
+      <p className="text-[13px] text-muted">
+        This trip: {usage.photos.toLocaleString()} {usage.photos === 1 ? "photo" : "photos"}, {size(usage.tripBytes)}. Room for about{" "}
+        {room.toLocaleString()} more.
+      </p>
+    </section>
   );
 }
 
