@@ -145,7 +145,13 @@ export function CardMaker({
     (async () => {
       try {
         const family = caveat.style.fontFamily;
-        await Promise.all([document.fonts.load(`60px ${family}`), document.fonts.load(`600 26px ${SANS}`)]);
+        // Load only the real fonts. next/font's fallback face is local("Arial"), which Android
+        // doesn't have, so asking for the whole list fails there with "A network error occurred".
+        // If a font still won't load, draw anyway with whatever the phone has.
+        await Promise.allSettled([
+          document.fonts.load(`600 60px ${family.split(",")[0]}`),
+          document.fonts.load('600 26px "Josefin Sans"'),
+        ]);
         const imgs = await Promise.all(
           (s.ids as string[]).map((id) => {
             const p = all.find((x) => x.id === id);
