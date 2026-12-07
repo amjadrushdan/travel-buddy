@@ -482,8 +482,14 @@ function SpendLine({ s }: { s: DaySpend }) {
 
 function WeatherLine({ w }: { w: DayWeather }) {
   const { icon, label } = weatherLabel(w.code);
+  // The chance is for rain or snow: below freezing, or on a snow day, it falls as snow.
+  const snowy = (w.code >= 71 && w.code <= 77) || w.code === 85 || w.code === 86 || w.tMax <= 1;
   const extra =
-    w.snowCm && w.snowCm >= 0.5 ? `snow ${Math.round(w.snowCm)} cm` : w.rain != null && w.rain >= 20 ? `rain ${w.rain}%` : null;
+    w.snowCm && w.snowCm >= 0.5
+      ? `snow ${Math.round(w.snowCm)} cm`
+      : w.rain != null && w.rain >= 20
+        ? `${snowy ? "snow" : "rain"} ${w.rain}%`
+        : null;
   return (
     <span className="flex items-center gap-1.5 text-[13px] text-muted">
       <span aria-hidden>{icon}</span>

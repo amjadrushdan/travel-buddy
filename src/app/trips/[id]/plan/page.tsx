@@ -4,6 +4,7 @@ import { routesEnabled } from "@/lib/routes";
 import { listStays } from "@/lib/data/travel";
 import { forecastForDays } from "@/lib/data/weather";
 import { tripDays } from "@/lib/itinerary";
+import { weatherSpots } from "@/lib/weather-spot";
 import { PlanView } from "./PlanView";
 
 export default async function PlanPage({
@@ -23,7 +24,7 @@ export default async function PlanPage({
     listRouteLegs(id),
   ]);
   const days = tripDays(trip.start_date, trip.end_date, items);
-  const weather = await forecastForDays(days, stays);
+  const weather = await forecastForDays(days, stays, weatherSpots(days, items, legs, stays));
 
   return (
     <PlanView

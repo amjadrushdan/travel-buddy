@@ -4,6 +4,7 @@
 import { stayForDay } from "@/lib/stay-location";
 import type { Stay } from "@/lib/travel";
 import type { DayWeather } from "@/lib/weather";
+import type { Spot } from "@/lib/weather-spot";
 
 const HORIZON_DAYS = 15;
 
@@ -18,7 +19,11 @@ type OpenMeteo = {
   };
 };
 
-export async function forecastForDays(days: string[], stays: Stay[]): Promise<Record<string, DayWeather>> {
+export async function forecastForDays(
+  days: string[],
+  stays: Stay[],
+  spots: Record<string, Spot | null> = {},
+): Promise<Record<string, DayWeather>> {
   const out: Record<string, DayWeather> = {};
   const today = new Date().toISOString().slice(0, 10);
   const last = new Date(Date.now() + HORIZON_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -28,7 +33,8 @@ export async function forecastForDays(days: string[], stays: Stay[]): Promise<Re
   // Group days by location so each place is one request.
   const groups = new Map<string, { lat: number; lng: number; tz: string; days: string[] }>();
   for (const d of inRange) {
-    const s = stayForDay(stays, d);
+    // Where the day is spent (from its stops), else the stay you sleep at.
+    const s = d in spots ? spots[d] : stayForDay(stays, d);
     if (!s || s.lat == null || s.lng == null) continue;
     const key = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
     const g = groups.get(key) ?? { lat: s.lat, lng: s.lng, tz: s.tz, days: [] };
