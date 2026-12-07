@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { MASK_BOTTOM, MASK_TOP } from "@/components/ticket-mask";
 import { formatDay, shortTime } from "@/lib/format";
 import { showTicket, type FlightTimes } from "@/lib/home-hero";
 import { mapLink, nowIndex, type ItineraryItem } from "@/lib/itinerary";
@@ -19,7 +18,7 @@ function inTime(fromHHMM: string, toHHMM: string): string {
 
 /**
  * Home's top card. The boarding pass (rendered on the server and passed in) before the trip
- * and on flying days; otherwise what's on now and what's next, in the same ticket style.
+ * and on flying days; otherwise a plain card with what's on now, the day's progress and what's next.
  */
 export function HomeHero({
   ticket,
@@ -50,47 +49,65 @@ export function HomeHero({
   const planHref = `/trips/${tripId}/plan?day=${day}`;
   const link = next ? mapLink(next) : null;
 
+  const done = k + 1; // stops started so far
+  const timed = list.length;
+
   return (
-    // Same height as the boarding pass on phones, since Home lays the cover out around it.
-    <div className="flex min-h-[252px] flex-col text-hero-ink lg:min-h-0">
-      <Link
-        href={planHref}
-        className="flex flex-1 flex-col gap-2 rounded-t-card bg-hero px-[18px] pt-[18px] pb-4"
-        style={{ WebkitMask: MASK_TOP, mask: MASK_TOP }}
-      >
+    // A plain card, not a ticket: the boarding pass is for flights. Same height as the pass on
+    // phones, since Home lays the cover out around it.
+    <div className="flex min-h-[252px] flex-col overflow-hidden rounded-card border border-line bg-surface lg:min-h-0">
+      <Link href={planHref} className="flex flex-1 flex-col gap-2 px-[18px] pt-4 pb-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] tracking-[.1em] text-hero-muted uppercase">
-            {current ? "Now" : "Today"} · Day {n} · {formatDay(day)}
+          <span className="flex items-center gap-2 font-mono text-[11px] tracking-[.1em] text-muted uppercase">
+            {current && (
+              <span className="relative flex size-2" aria-hidden>
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-now opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-now" />
+              </span>
+            )}
+            <span className={current ? "font-semibold text-now-ink" : ""}>{current ? "Now" : "Today"}</span>
+            <span>· Day {n} · {formatDay(day)}</span>
           </span>
           <span className="text-[13px] font-semibold">Plan ›</span>
         </div>
         {current ? (
           <>
-            <span className="text-[26px] leading-[1.15] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{current.title}</span>
-            <span className="truncate text-[13px] text-hero-muted">
+            <span className="text-[26px] leading-[1.15] font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">{current.title}</span>
+            <span className="truncate text-[13px] text-muted">
               <span className="font-mono">{shortTime(current.start_time)}</span>
               {current.place ? ` · ${current.place}` : ""}
             </span>
           </>
         ) : (
           <>
-            <span className="text-[26px] leading-[1.15] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
+            <span className="text-[26px] leading-[1.15] font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
               {titles[day] ?? (list.length ? "Today's plan" : "Free day")}
             </span>
-            <span className="text-[13px] text-hero-muted">
+            <span className="text-[13px] text-muted">
               {list.length ? `${list.length} ${list.length === 1 ? "stop" : "stops"} today` : "Nothing planned today."}
             </span>
           </>
         )}
+        {timed > 1 && (
+          // How far through the day: one segment per stop.
+          <div className="mt-auto flex flex-col gap-1.5 pt-2" aria-label={`Stop ${Math.max(done, 0)} of ${timed}`}>
+            <div className="flex gap-[3px]">
+              {list.map((it, j) => (
+                <span key={it.id} className={`h-1 flex-1 rounded-full ${j < k ? "bg-ink" : j === k ? "bg-now" : "bg-line"}`} />
+              ))}
+            </div>
+            <span className="text-[11px] text-muted tabular-nums">
+              {done > 0 ? `Stop ${done} of ${timed}` : `${timed} stops`}
+              {titles[day] && current ? ` · ${titles[day]}` : ""}
+            </span>
+          </div>
+        )}
       </Link>
-      <div
-        className="flex flex-col gap-1.5 rounded-b-card border-t-[1.5px] border-dashed border-hero-line bg-hero px-[18px] pt-3 pb-3.5"
-        style={{ WebkitMask: MASK_BOTTOM, mask: MASK_BOTTOM }}
-      >
+      <div className="flex flex-col gap-1.5 border-t border-line bg-bg px-[18px] pt-3 pb-3.5">
         {next ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[11px] text-hero-muted">Next</span>
+              <span className="text-[11px] font-semibold tracking-[.04em] text-muted uppercase">Next</span>
               <span className="text-[13px] font-semibold">{inTime(now.time, next.start_time!.slice(0, 5))}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -98,14 +115,14 @@ export function HomeHero({
                 <span className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere]">
                   <span className="font-mono">{shortTime(next.start_time)}</span> · {next.title}
                 </span>
-                {next.place && <span className="truncate text-xs text-hero-muted">{next.place}</span>}
+                {next.place && <span className="truncate text-xs text-muted">{next.place}</span>}
               </div>
               {link && (
                 <a
                   href={link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-none rounded-full border border-hero-line px-3 py-1.5 text-[12px] font-semibold"
+                  className="flex-none rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold"
                 >
                   📍 Maps
                 </a>
@@ -114,7 +131,9 @@ export function HomeHero({
           </>
         ) : (
           <>
-            <span className="text-[11px] text-hero-muted">{first ? `Tomorrow · ${formatDay(tomorrow)}` : "Next"}</span>
+            <span className="text-[11px] font-semibold tracking-[.04em] text-muted uppercase">
+              {first ? `Tomorrow · ${formatDay(tomorrow)}` : "Next"}
+            </span>
             <span className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere]">
               {first ? (
                 <>
