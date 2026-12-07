@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatDay, localTime, localToday, shortTime } from "@/lib/format";
+import { formatDay, shortTime } from "@/lib/format";
+import { showTicket, type FlightTimes } from "@/lib/home-hero";
+import { useClock } from "@/lib/use-clock";
 import { mapLink, nowIndex, type ItineraryItem } from "@/lib/itinerary";
 import { prayerTimes, type PrayerTime } from "@/lib/prayer";
 import { stayForDay } from "@/lib/stay-location";
@@ -36,6 +37,7 @@ export function TodayCard({
   titles,
   stays,
   bookings,
+  flights,
 }: {
   tripId: string;
   days: string[];
@@ -43,15 +45,9 @@ export function TodayCard({
   titles: Record<string, string>;
   stays: TodayStay[];
   bookings: Booking[];
+  flights: FlightTimes[];
 }) {
-  const [now, setNow] = useState<{ date: string; time: string; ms: number } | null>(null);
-
-  useEffect(() => {
-    const tick = () => setNow({ date: localToday(), time: localTime(), ms: Date.now() });
-    tick();
-    const t = setInterval(tick, 30_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useClock();
 
   if (days.length === 0) return <PlanList tripId={tripId} label="Today" day={null} title={null} items={[]} current={-1} />;
   if (!now) return <PlanList tripId={tripId} label={`First day · ${formatDay(days[0])}`} day={days[0]} title={titles[days[0]] ?? null} items={items.filter((i) => i.day === days[0])} current={-1} />;
@@ -71,7 +67,8 @@ export function TodayCard({
         {titles[day] && <span className="text-[22px] leading-tight font-semibold">{titles[day]}</span>}
       </div>
       <div className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-        <NextUp list={list} time={now.time} />
+        {/* The top card shows now and next unless it is showing a flight. */}
+        {showTicket(flights, days, now) && <NextUp list={list} time={now.time} />}
         <NextPrayer stays={stays} day={day} nowMs={now.ms} />
         <Tonight stays={stays} day={day} nowMs={now.ms} tripId={tripId} />
         <TodayBookings bookings={bookings} day={day} tripId={tripId} />

@@ -7,6 +7,7 @@ import { TripLinks } from "@/components/TripLinks";
 import { BigCountdown, DaysChip, TripKicker } from "@/components/TripCountdown";
 import { JoinedToast } from "@/components/JoinedToast";
 import { NextFlightCard } from "@/components/NextFlightCard";
+import { HomeHero } from "@/components/HomeHero";
 import { TodayCard } from "@/components/TodayCard";
 import { coverSrc } from "@/lib/cover";
 import { listDayTitles, listItinerary } from "@/lib/data/itinerary";
@@ -48,7 +49,9 @@ export default async function TripHomePage({ params }: { params: Promise<{ id: s
   const names = members.map((m) => m.profiles?.name ?? null);
   const memberLabel = `${members.length} ${members.length === 1 ? "member" : "members"} ›`;
 
-  const flightCard = (
+  const tripDayList = tripDays(trip.start_date, trip.end_date, items);
+  const flightTimes = flights.map((f) => ({ depart_at: f.depart_at, depart_tz: f.depart_tz, arrive_at: f.arrive_at }));
+  const ticket = (
     <NextFlightCard
       tripId={trip.id}
       flight={next}
@@ -57,8 +60,11 @@ export default async function TripHomePage({ params }: { params: Promise<{ id: s
       nowMs={now}
     />
   );
+  const flightCard = (
+    <HomeHero ticket={ticket} tripId={trip.id} flights={flightTimes} days={tripDayList} items={items} titles={titles} />
+  );
   const today = (
-    <TodayCard tripId={trip.id} days={tripDays(trip.start_date, trip.end_date, items)} items={items} titles={titles} stays={stays} bookings={bookings} />
+    <TodayCard tripId={trip.id} days={tripDayList} items={items} titles={titles} stays={stays} bookings={bookings} flights={flightTimes} />
   );
   const links = <TripLinks tripId={trip.id} bookings={bookings.length} documents={docs.length} />;
 
