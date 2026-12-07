@@ -96,10 +96,12 @@ export function HomeHero({
                 <span key={it.id} className={`h-1 flex-1 rounded-full ${j < k ? "bg-ink" : j === k ? "bg-now" : "bg-line"}`} />
               ))}
             </div>
-            <span className="text-[11px] text-muted tabular-nums">
-              {done > 0 ? `Stop ${done} of ${timed}` : `${timed} stops`}
-              {titles[day] && current ? ` · ${titles[day]}` : ""}
-            </span>
+            {current && (
+              <span className="text-[11px] text-muted tabular-nums">
+                Stop {done} of {timed}
+                {titles[day] ? ` · ${titles[day]}` : ""}
+              </span>
+            )}
           </div>
         )}
       </Link>
