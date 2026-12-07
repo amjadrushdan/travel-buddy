@@ -114,16 +114,16 @@ export function drawCard(canvas: HTMLCanvasElement, input: CardInput, hand: stri
     ctx.fillText(input.title, 80, 190);
     const shots = input.shots.slice(0, 3);
     const n = Math.max(1, shots.length);
-    const pw = n === 1 ? 820 : n === 2 ? 720 : 640;
-    const ratio = n === 1 ? 0.85 : 1.35;
+    const pw = n === 1 ? 820 : n === 2 ? 680 : 600;
+    const ratio = n === 1 ? 0.85 : n === 2 ? 1.3 : 1.45;
     const top = 270;
     const room = h - top - 150;
     const slot = room / n;
     const tilt = [-2.2, 2, -1.2];
-    const shift = [-40, 50, -20];
-    shots.forEach((s, k) =>
-      polaroid(ctx, { cx: w / 2 + (n > 1 ? shift[k] : 0), cy: top + slot * k + slot / 2, w: pw, ratio, deg: tilt[k], shot: s, hand, capSize: 58 }),
-    );
+    const shift = [-50, 60, -30];
+    // Bottom print first, so each print overlaps the top of the next one, never its caption.
+    for (let k = shots.length - 1; k >= 0; k--)
+      polaroid(ctx, { cx: w / 2 + (n > 1 ? shift[k] : 0), cy: top + slot * k + slot / 2, w: pw, ratio, deg: tilt[k], shot: shots[k], hand, capSize: 58 });
     if (shots.length === 0) polaroid(ctx, { cx: w / 2, cy: h / 2, w: pw, ratio, deg: -2, shot: null, hand, capSize: 58 });
     if (input.footer) {
       ctx.textAlign = "center";
@@ -139,9 +139,9 @@ export function drawCard(canvas: HTMLCanvasElement, input: CardInput, hand: stri
   ctx.fillRect(0, 0, w, h);
   const shots = input.shots.slice(0, 3);
   const spots = [
-    { cx: 470, cy: 760, deg: -9 },
-    { cx: 610, cy: 860, deg: 6 },
-    { cx: 540, cy: 990, deg: -2 },
+    { cx: 470, cy: 840, deg: -9 },
+    { cx: 610, cy: 940, deg: 6 },
+    { cx: 540, cy: 1070, deg: -2 },
   ];
   // Back to front: the first chosen photo ends up on top, with the caption.
   const order = shots.length ? shots.map((_, k) => k).reverse() : [0];
