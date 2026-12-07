@@ -11,6 +11,8 @@ import { stayForDay } from "@/lib/stay-location";
 import type { SavedLeg } from "@/lib/routes/types";
 import { addRoutes, deleteItem, reorderDay, saveItem, setDayTitle } from "./actions";
 import { LegRow, RouteSheet, money } from "./LegRow";
+import { AddPhotosButton, StopPhotos } from "./StopPhotos";
+import type { StopPhoto } from "@/lib/photos";
 
 const input = "w-full rounded-sm border border-line bg-surface p-3 text-base outline-none focus:border-ink";
 
@@ -28,12 +30,15 @@ type Props = {
   canRoute: boolean;
   canEdit: boolean;
   requestedDay: string | null;
+  photos: StopPhoto[];
+  userId: string;
+  isOwner: boolean;
 };
 
 type Sheet = { mode: "new" } | { mode: "edit"; item: ItineraryItem } | null;
 type PickStay = { id: string; name: string; address: string | null; map_url: string | null; check_in: string; check_out: string; tz: string; lat: number | null; lng: number | null };
 
-export function PlanView({ tripId, tripName, days, items, titles, weather, legs, stays, canRoute, canEdit, requestedDay }: Props) {
+export function PlanView({ tripId, tripName, days, items, titles, weather, legs, stays, canRoute, canEdit, requestedDay, photos, userId, isOwner }: Props) {
   const [titleSheet, setTitleSheet] = useState(false);
   const [day, setDay] = useState<string | null>(requestedDay ?? days[0] ?? null);
   const [now, setNow] = useState<{ date: string; time: string } | null>(null);
@@ -44,6 +49,11 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
   const [pending, start] = useTransition();
   const [routing, startRouting] = useTransition();
   const legFor = useMemo(() => new Map(legs.map((l) => [l.to_item, l])), [legs]);
+  const photosFor = useMemo(() => {
+    const m = new Map<string, StopPhoto[]>();
+    for (const p of photos) if (p.item_id) m.set(p.item_id, [...(m.get(p.item_id) ?? []), p]);
+    return m;
+  }, [photos]);
   const [routeSheet, setRouteSheet] = useState<string | null>(null); // to_item of the open leg
   const [addSheet, setAddSheet] = useState(false);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -357,6 +367,15 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
                       </div>
                     )}
                     {it.notes && <LinkedText text={it.notes} className="text-[13px] text-muted" />}
+                    {!reorder && (
+                      <StopPhotos
+                        tripId={tripId}
+                        title={it.title}
+                        photos={photosFor.get(it.id) ?? []}
+                        canDelete={(p) => isOwner || (canEdit && p.created_by === userId)}
+                        onToast={setToast}
+                      />
+                    )}
                   </div>
                   {reorder ? (
                     <div className="flex flex-col gap-1 pt-2">
@@ -379,6 +398,8 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
                         ↓
                       </button>
                     </div>
+                  ) : canEdit ? (
+                    <AddPhotosButton tripId={tripId} itemId={it.id} title={it.title} count={photosFor.get(it.id)?.length ?? 0} onToast={setToast} />
                   ) : (
                     <span />
                   )}

@@ -3,6 +3,7 @@ import { listDayTitles, listItinerary, listRouteLegs } from "@/lib/data/itinerar
 import { routesEnabled } from "@/lib/routes";
 import { listStays } from "@/lib/data/travel";
 import { forecastForDays } from "@/lib/data/weather";
+import { listStopPhotos } from "@/lib/data/photos";
 import { tripDays } from "@/lib/itinerary";
 import { weatherSpots } from "@/lib/weather-spot";
 import { PlanView } from "./PlanView";
@@ -16,12 +17,13 @@ export default async function PlanPage({
 }) {
   const { id } = await params;
   const { day } = await searchParams;
-  const [{ trip, me }, items, titles, stays, legs] = await Promise.all([
+  const [{ trip, me, userId }, items, titles, stays, legs, photos] = await Promise.all([
     getTrip(id),
     listItinerary(id),
     listDayTitles(id),
     listStays(id),
     listRouteLegs(id),
+    listStopPhotos(id),
   ]);
   const days = tripDays(trip.start_date, trip.end_date, items);
   const weather = await forecastForDays(days, stays, weatherSpots(days, items, legs, stays));
@@ -39,6 +41,9 @@ export default async function PlanPage({
       weather={weather}
       canEdit={me.role !== "viewer"}
       requestedDay={day && days.includes(day) ? day : null}
+      photos={photos}
+      userId={userId}
+      isOwner={me.role === "owner"}
     />
   );
 }
