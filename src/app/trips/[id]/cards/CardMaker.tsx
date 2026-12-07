@@ -366,7 +366,8 @@ function size(bytes: number): string {
     v /= 1024;
     u++;
   }
-  return `${v < 10 && u > 0 ? v.toFixed(1) : Math.round(v)} ${units[u]}`;
+  const n = v < 10 && u > 0 ? Number(v.toFixed(1)) : Math.round(v);
+  return `${n.toLocaleString()} ${units[u]}`;
 }
 
 /** Full photo + thumbnail, about what a phone photo comes to after shrinking. */
@@ -399,8 +400,10 @@ function StorageLeft({ usage }: { usage: PhotoUsage }) {
         <div className={`h-full rounded-full ${low ? "bg-bad" : "bg-ink"}`} style={{ width: `${Math.max(used * 100, 1)}%` }} />
       </div>
       <p className="text-[13px] text-muted">
-        This trip: {usage.photos.toLocaleString()} {usage.photos === 1 ? "photo" : "photos"}, {size(usage.tripBytes)}. Room for about{" "}
-        {room.toLocaleString()} more.
+        {usage.photos
+          ? `This trip: ${usage.photos.toLocaleString()} ${usage.photos === 1 ? "photo" : "photos"}, ${size(usage.tripBytes)}. `
+          : "No photos on this trip yet. "}
+        Room for about {room.toLocaleString()} more.
       </p>
     </section>
   );
