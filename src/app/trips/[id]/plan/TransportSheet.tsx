@@ -99,7 +99,7 @@ export function TransportSheet({
         )}
 
         {(unknown > 0 || missingStops > 0) && (
-          <div className="flex flex-col gap-1 rounded-sm bg-now/40 px-3.5 py-3 text-[13px] leading-snug text-now-ink">
+          <div className="flex flex-col gap-1 rounded-sm border border-dashed border-line px-3.5 py-3 text-[13px] leading-snug text-muted">
             {unknown > 0 && (
               <span>
                 {unknown} {unknown === 1 ? "journey has" : "journeys have"} no fare yet, so the totals are at least this.
@@ -129,7 +129,7 @@ export function TransportSheet({
                     Day {dayNo(c.day)} · {formatDay(c.day)}
                   </span>
                   {c.spend.ticketRides.length > 0 && <span className="truncate text-[12px] text-muted">🎫 {c.spend.ticketRides.join(", ")}</span>}
-                  {c.missing > 0 && <span className="text-[12px] text-now-ink">Routes missing</span>}
+                  {c.missing > 0 && <span className="text-[12px] text-muted">⚠︎ Routes missing</span>}
                 </span>
                 <span className="flex flex-none flex-col items-end gap-0.5 font-mono text-[13px] tabular-nums">
                   {fmt(c.spend.suica) && <span>🪪 {fmt(c.spend.suica)}</span>}
