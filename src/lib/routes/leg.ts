@@ -2,7 +2,7 @@
 // (to decide whether a train check is worth an API call) and by the app (to draw the leg).
 
 import { matchStay, moved, type StayPoint } from "./stay-match";
-import type { SavedLeg } from "./types";
+import type { SavedLeg, Step } from "./types";
 
 /** Walks up to this long are shown as a walk without asking for trains. */
 export const WALK_MAX = 12;
@@ -115,23 +115,61 @@ export function stayMoved(
   return check(from.place, l.from_lat, l.from_lng) || check(to.place, l.to_lat, l.to_lng);
 }
 
-export type DaySpend = { fares: Record<string, number>; tolls: Record<string, number>; unknown: number };
+// Trains an IC card (Suica, ICOCA, Kitaca…) can't pay for on its own: they need a ticket.
+// Navitime: superexpress = Shinkansen, ultraexpress = limited express (特急). Google: high_speed
+// and long_distance trains. Names catch the rest (and routes saved before vehicles were kept).
+const TICKET_VEHICLES = new Set([
+  "superexpress_train",
+  "ultraexpress_train",
+  "sleeper_ultraexpress",
+  "liner",
+  "high_speed_train",
+  "long_distance_train",
+]);
+const TICKET_NAMES =
+  /新幹線|shinkansen|特急|limited express|はるか|haruka|成田エクスプレス|narita express|n'ex|スカイライナー|skyliner|ラピート|rapi:t|ロマンスカー|romancecar|ライナー|\bliner\b/i;
+
+/** The ride needs a ticket of its own (bullet train, limited express, reserved liner). */
+export function needsTicket(step: Step): boolean {
+  if (step.k !== "ride") return false;
+  return (!!step.vehicle && TICKET_VEHICLES.has(step.vehicle)) || TICKET_NAMES.test(`${step.line} ${step.line_local ?? ""}`);
+}
+
+export type Money = Record<string, number>;
+
+export type DaySpend = {
+  /** Per person, payable with Suica or another IC card. */
+  suica: Money;
+  /** Per person, journeys with a ride that needs a ticket (the whole journey's fare). */
+  tickets: Money;
+  /** The rides that need tickets, by name, for the label. */
+  ticketRides: string[];
+  /** Per car. */
+  tolls: Money;
+  /** Train journeys with no fare from the provider. */
+  unknown: number;
+};
+
+const add = (m: Money, c: string | null, n: number) => {
+  m[c ?? ""] = (m[c ?? ""] ?? 0) + n;
+};
 
 /**
- * What the day's shown routes cost: train fares (per person) and road tolls (per car), by
- * currency. A train leg with no fare counts as unknown, so the total can say it's at least that.
+ * What the day's shown routes cost: train fares per person, split into what goes on Suica and
+ * journeys that need a ticket, and road tolls per car, by currency. The provider gives one
+ * fare per journey, so a journey with a bullet train counts wholly as a ticket. A train
+ * journey with no fare counts as unknown, so totals can say they're at least that.
  */
 export function daySpend(legs: (Pick<SavedLeg, "choice" | "walk_min" | "transit" | "toll" | "toll_currency"> & Partial<Ends>)[]): DaySpend {
-  const out: DaySpend = { fares: {}, tolls: {}, unknown: 0 };
+  const out: DaySpend = { suica: {}, tickets: {}, ticketRides: [], tolls: {}, unknown: 0 };
   for (const l of legs) {
     const s = shownAs(l);
     if (s === "transit") {
+      const ticketed = (l.transit?.steps ?? []).filter(needsTicket);
+      for (const r of ticketed) if (r.k === "ride" && !out.ticketRides.includes(r.line)) out.ticketRides.push(r.line);
       const f = l.transit?.fare;
       if (f == null) out.unknown++;
-      else if (f > 0) {
-        const c = l.transit?.currency ?? "";
-        out.fares[c] = (out.fares[c] ?? 0) + f;
-      }
+      else if (f > 0) add(ticketed.length ? out.tickets : out.suica, l.transit?.currency ?? null, f);
     } else if (s === "car" && l.toll) {
       const c = l.toll_currency ?? "";
       out.tolls[c] = (out.tolls[c] ?? 0) + l.toll;

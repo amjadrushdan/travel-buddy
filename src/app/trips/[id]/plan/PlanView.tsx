@@ -13,6 +13,7 @@ import type { SavedLeg } from "@/lib/routes/types";
 import { addRoutes, deleteItem, reorderDay, saveItem, setDayTitle } from "./actions";
 import { LegRow, RouteSheet, money } from "./LegRow";
 import { AddPhotosButton, StopPhotos } from "./StopPhotos";
+import { TransportSheet, type DayCost } from "./TransportSheet";
 import type { StopPhoto } from "@/lib/photos";
 
 const input = "w-full rounded-sm border border-line bg-surface p-3 text-base outline-none focus:border-ink";
@@ -57,6 +58,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
   }, [photos]);
   const [routeSheet, setRouteSheet] = useState<string | null>(null); // to_item of the open leg
   const [addSheet, setAddSheet] = useState(false);
+  const [costSheet, setCostSheet] = useState(false);
   const chipsRef = useRef<HTMLDivElement>(null);
 
   // Device clock, read after mount so server and browser render the same HTML first.
@@ -110,12 +112,19 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
     return a?.place && b.place && !samePlace(a.place, b.place) && needsWork(legFor.get(b.id), a, b, stays);
   }).length;
   // What the day's routes cost, from the legs drawn on the timeline.
-  const spend = daySpend(
-    dayItems.flatMap((b, k) => {
-      const a = dayItems[k - 1];
-      const l = legFor.get(b.id);
-      return a && l && l.from_item === a.id && l.from_place === a.place && l.to_place === b.place ? [l] : [];
-    }),
+  const spend = daySpend(shownLegs(dayItems, legFor));
+  // The same for every day, for the trip's Suica & tickets totals.
+  const costs = useMemo<DayCost[]>(
+    () =>
+      days.map((d) => {
+        const list = items.filter((it) => it.day === d);
+        const missing = list.filter((b, k) => {
+          const a = list[k - 1];
+          return a?.place && b.place && !samePlace(a.place, b.place) && needsWork(legFor.get(b.id), a, b, stays);
+        }).length;
+        return { day: d, spend: daySpend(shownLegs(list, legFor)), missing };
+      }),
+    [days, items, legFor, stays],
   );
 
   function routes(by: "auto" | "car") {
@@ -142,7 +151,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
   const dayPane = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const prevDay = useRef(day);
-  const sheetOpen = !!(sheet || titleSheet || addSheet || routeSheet);
+  const sheetOpen = !!(sheet || titleSheet || addSheet || routeSheet || costSheet);
 
   function onTouchStart(e: React.TouchEvent) {
     const t = e.touches[0];
@@ -221,7 +230,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
     // Desktop: day list on the left, the chosen day on the right. Phone: day chips above the day.
     <main data-two-col className="flex flex-col gap-4 pt-[calc(26px+env(safe-area-inset-top))] lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-4 lg:gap-y-6 lg:pt-0">
       <div className="px-5 lg:col-span-2">
-        <Header tripId={tripId} photoCount={photos.length} tripName={tripName} subtitle={`${days.length} ${days.length === 1 ? "day" : "days"}`} />
+        <Header tripId={tripId} photoCount={photos.length} tripName={tripName} subtitle={`${days.length} ${days.length === 1 ? "day" : "days"}`} onTransport={() => setCostSheet(true)} />
       </div>
 
       <div ref={chipsRef} className="no-scrollbar flex gap-1.5 overflow-x-auto px-5 pb-0.5 lg:hidden" role="tablist" aria-label="Days">
@@ -306,7 +315,7 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
               </span>
             )}
             {weather[day] && <WeatherLine w={weather[day]} />}
-            <SpendLine s={spend} />
+            <SpendLine s={spend} onOpen={() => setCostSheet(true)} />
             {canRoute && !reorder && (missingRoutes > 0 || routing) && (
               <button
                 type="button"
@@ -469,6 +478,16 @@ export function PlanView({ tripId, tripName, days, items, titles, weather, legs,
         <DayTitleSheet tripId={tripId} day={day} current={titles[day] ?? ""} onClose={() => setTitleSheet(false)} onDone={setToast} />
       )}
       {addSheet && day && <AddRoutesSheet count={missingRoutes} onPick={routes} onClose={() => setAddSheet(false)} />}
+      {costSheet && (
+        <TransportSheet
+          costs={costs}
+          onPickDay={(d) => {
+            setCostSheet(false);
+            pickDay(d);
+          }}
+          onClose={() => setCostSheet(false)}
+        />
+      )}
       {routeSheet &&
         (() => {
           const leg = legFor.get(routeSheet);
@@ -525,32 +544,58 @@ function AddRoutesSheet({ count, onPick, onClose }: { count: number; onPick: (by
   );
 }
 
-/** "☁️ Cloudy · 4° / 11° · rain 20%" (snow amount when it snows). */
-/** "🚆 ¥1,240 each  🚗 ¥3,200 tolls" under the day title. Nothing when the day has no costs. */
-function SpendLine({ s }: { s: DaySpend }) {
-  const list = (r: Record<string, number>) => Object.entries(r).map(([c, n]) => money(n, c || null));
-  const fares = list(s.fares);
+/** Legs drawn on the timeline for a day's stops, in order (a saved leg that still fits). */
+function shownLegs(list: ItineraryItem[], legFor: Map<string, SavedLeg>): SavedLeg[] {
+  return list.flatMap((b, k) => {
+    const a = list[k - 1];
+    const l = legFor.get(b.id);
+    return a && l && l.from_item === a.id && l.from_place === a.place && l.to_place === b.place ? [l] : [];
+  });
+}
+
+/**
+ * "🪪 Suica ¥820 · 🎫 Tickets ¥14,170 each ›" under the day title; tap for the trip's totals.
+ * Nothing when the day has no costs.
+ */
+function SpendLine({ s, onOpen }: { s: DaySpend; onOpen: () => void }) {
+  const list = (r: Record<string, number>) => Object.entries(r).filter(([, n]) => n > 0).map(([c, n]) => money(n, c || null));
+  const suica = list(s.suica);
+  const tickets = list(s.tickets);
   const tolls = list(s.tolls);
-  if (!fares.length && !tolls.length) return null;
+  if (!suica.length && !tickets.length && !tolls.length && !s.ticketRides.length) return null;
+  const from = s.unknown ? "from " : "";
   return (
-    <span className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted tabular-nums" aria-label="Transport costs">
-      {fares.length > 0 && (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Transport costs: see Suica and ticket totals for the trip"
+      className="flex flex-wrap items-center gap-x-3 text-left text-[13px] text-muted tabular-nums"
+    >
+      {suica.length > 0 && (
         <span className="whitespace-nowrap">
-          <span aria-hidden>🚆 </span>
-          {s.unknown ? "from " : ""}
-          <span className="font-medium text-ink">{fares.join(" + ")}</span> each
+          <span aria-hidden>🪪 </span>Suica {from}
+          <span className="font-medium text-ink">{suica.join(" + ")}</span>
         </span>
       )}
+      {(tickets.length > 0 || s.ticketRides.length > 0) && (
+        <span className="whitespace-nowrap">
+          <span aria-hidden>🎫 </span>Tickets{" "}
+          <span className="font-medium text-ink">{tickets.length ? tickets.join(" + ") : "fare unknown"}</span>
+        </span>
+      )}
+      {(suica.length > 0 || tickets.length > 0) && <span className="-ml-2">each</span>}
       {tolls.length > 0 && (
         <span className="whitespace-nowrap">
           <span aria-hidden>🚗 </span>
           <span className="font-medium text-ink">{tolls.join(" + ")}</span> tolls
         </span>
       )}
-    </span>
+      <span aria-hidden className="-ml-1.5 text-[15px]">›</span>
+    </button>
   );
 }
 
+/** "☁️ Cloudy · 4° / 11° · rain 20%" (snow amount when it snows). */
 function WeatherLine({ w }: { w: DayWeather }) {
   const { icon, label } = weatherLabel(w.code);
   // The chance is for rain or snow: below freezing, or on a snow day, it falls as snow.
@@ -642,7 +687,19 @@ function DayTitleSheet({
   );
 }
 
-function Header({ tripId, tripName, subtitle, photoCount }: { tripId: string; tripName: string; subtitle: string; photoCount: number }) {
+function Header({
+  tripId,
+  tripName,
+  subtitle,
+  photoCount,
+  onTransport,
+}: {
+  tripId: string;
+  tripName: string;
+  subtitle: string;
+  photoCount: number;
+  onTransport?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-start justify-between gap-3">
@@ -667,7 +724,21 @@ function Header({ tripId, tripName, subtitle, photoCount }: { tripId: string; tr
           <>
             <EscClose onClose={() => setOpen(false)} />
             <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-            <div role="menu" className="absolute top-11 right-0 z-40 flex w-60 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-[0_12px_32px_rgba(0,0,0,.14)]">
+            <div role="menu" className="absolute top-11 right-0 z-40 flex w-60 flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface shadow-[0_12px_32px_rgba(0,0,0,.14)]">
+              {onTransport && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onTransport();
+                  }}
+                  className="flex flex-col gap-0.5 px-4 py-3 text-left active:bg-bg"
+                >
+                  <span className="text-[15px] font-semibold">Suica & tickets</span>
+                  <span className="text-[12px] text-muted">Train fares for the whole trip</span>
+                </button>
+              )}
               <Link role="menuitem" href={`/trips/${tripId}/cards`} className="flex flex-col gap-0.5 px-4 py-3 active:bg-bg">
                 <span className="text-[15px] font-semibold">Make a photo card</span>
                 <span className="text-[12px] text-muted">
