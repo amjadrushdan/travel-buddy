@@ -7,13 +7,20 @@
 Built for a family trip to Japan. Nobody has to sign up: open the invite link, type your name, and you're in.
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="160" alt="Home: next flight as a boarding pass and what's next today">
+  <img src="docs/screenshots/home.png" width="160" alt="Home before the trip: next flight as a boarding pass">
+  <img src="docs/screenshots/now.png" width="160" alt="Home during the trip: the current stop, progress through the day, and what's next">
   <img src="docs/screenshots/plan.png" width="160" alt="Plan: a day with train routes and the day's fares">
   <img src="docs/screenshots/routes.png" width="160" alt="Routes: line colours, changes and walks between stops">
   <img src="docs/screenshots/flights.png" width="160" alt="Flights: each flight with live status">
+</p>
+<p align="center"><sub>Home before the trip · Home during the trip · Plan · Routes · Flights</sub></p>
+<p align="center">
+  <img src="docs/screenshots/photos.png" width="160" alt="Photos added to a stop on the Plan">
+  <img src="docs/screenshots/photo-card.png" width="160" alt="Photo card: one day's photos as Polaroid prints, ready for a story">
+  <img src="docs/screenshots/suica.png" width="160" alt="Suica and tickets: train fares for the trip, kept apart">
   <img src="docs/screenshots/stay.png" width="160" alt="Stays: check-in times, address and instructions">
 </p>
-<p align="center"><sub>Home · Plan · Routes · Flights · Stays (demo trip, made-up data)</sub></p>
+<p align="center"><sub>Stop photos · Photo card · Suica & tickets · Stays (demo trip, made-up data)</sub></p>
 
 ---
 
@@ -21,9 +28,10 @@ Built for a family trip to Japan. Nobody has to sign up: open the invite link, t
 
 | Section | What you get |
 |---|---|
-| **Home** | Cover photo, countdown, the next flight as a boarding pass, today's stops and a currency converter. |
+| **Home** | Cover photo and countdown, then the next flight as a boarding pass. Once the trip starts it switches to **Now**: the current stop, how far through the day you are, and what's next with a Maps button. Also today's stops, prayer times and a currency converter. |
 | **Flights** | Every flight in the trip with live status: gate, terminal, delays. |
-| **Plan** | Day by day, with weather and day names. Routes between stops are worked out for you (see below). |
+| **Plan** | Day by day, with day names and weather for where you'll actually be that day (snow included). Swipe sideways to change day. Routes between stops are worked out for you (see below). |
+| **Photos & cards** | Owners and editors can add photos to a stop, from the camera or the phone's library. After the trip, turn them into a Polaroid-style card to share (see below). |
 | **Stay** | Addresses, check-in times and instructions, and a to-do list for each stay. |
 | **Bookings & docs** | Tickets, reservations and documents, all in one place. |
 | **Guide** | Shared notes: food, sights, tips. |
@@ -40,6 +48,26 @@ Between each pair of stops, the plan shows how to get there and when to leave:
 - Each day adds up its **train fares** (per person) and **tolls** (per car).
 - One tap opens the route in Google Maps.
 
+### Suica & tickets
+
+Train fares are kept in two totals so nobody tops up the wrong thing:
+
+- **Suica** (or any IC card): trains, subways and city buses you tap in and out of. It suggests how much to load: the total plus about 10%, rounded up, with a note when that's more than a card holds (¥20,000).
+- **Tickets**: Shinkansen, JR limited expresses and named paid trains (Haruka, Narita Express, Skyliner, Romancecar…). Private railways' own 特急 (Keihan, Hankyu, Keisei) run at the normal fare, so they stay on Suica.
+- Shown per day under the day's name, and for the whole trip from the Plan's **⋯** menu, with a list of days that still have no routes.
+- Fares come one per journey, so a journey that includes a bullet train counts wholly as a ticket.
+
+### Photos and photo cards
+
+- **Add photos to any stop**: take one with the camera, or pick up to 10 from the library. They're shrunk on the phone first (1600 px WebP, about 300 KB with its thumbnail), which also drops the photo's location data.
+- **Private**: stored in a private bucket and served from the app's own address, so only trip members can see them. Owners and editors can add; the trip owner, or whoever added a photo, can remove it.
+- **Photo card**: three Polaroid styles, drawn on the phone, nothing uploaded:
+  - **One print** (4:5 post): one photo, with the stop name and date.
+  - **One day** (9:16 story): up to three photos from one day, in order, with times.
+  - **Stack** (9:16 story): three photos in a pile with a passport stamp.
+- Captions are filled in from the plan and can be edited. **Share** opens the phone's share sheet (Instagram, WhatsApp…), or **Save image**.
+- The page shows how much photo storage is left and about how many more photos fit.
+
 ### Food scanner
 
 - Reads the barcode in the on-screen box, and looks it up in an offline copy of Open Food Facts' Japanese products (about 2 MB).
@@ -51,7 +79,7 @@ Between each pair of stops, the plan shows how to get there and when to leave:
 ```mermaid
 flowchart LR
   Phone["Phone (PWA)<br/>offline cache"] -->|server actions| Next["Next.js on Vercel"]
-  Phone <-->|realtime| DB[("Supabase<br/>Postgres + RLS")]
+  Phone <-->|realtime| DB[("Supabase<br/>Postgres + RLS<br/>private photo storage")]
   Next --> DB
   Next --> Routes["Google Routes & Places<br/>walk · car · tolls"]
   Next --> Navitime["NAVITIME<br/>Japan trains"]
@@ -59,7 +87,8 @@ flowchart LR
 ```
 
 - **Next.js 15** (App Router, server actions), **React 19**, **Tailwind CSS 4**
-- **Supabase**: Postgres with row-level security on every table, realtime updates, and anonymous sign-in (no passwords; the device is the key)
+- **Supabase**: Postgres with row-level security on every table, realtime updates, anonymous sign-in (no passwords; the device is the key), and private Storage for photos, with per-trip limits checked in the database
+- **Canvas** on the phone for shrinking photos and drawing the photo cards
 - **PWA**: installable, with a service worker so the trip can be read offline abroad
 - **Scanner**: `BarcodeDetector` (with a fallback) and `tesseract.js` for Japanese OCR, all on the device
 
@@ -112,10 +141,11 @@ Without the optional keys, those features hide themselves and the rest of the ap
 ```
 src/
   app/
-    trips/[id]/        one folder per tab: plan, flights, stay, bookings, guide, food, members
+    trips/[id]/        one folder per tab: plan, flights, stay, bookings, guide, food, members, cards
     join/, welcome/    invite links and first visit
   lib/
-    routes/            route providers (Google, NAVITIME), line names, leg rules
+    routes/            route providers (Google, NAVITIME), line names, leg rules, Suica/ticket split
+    cards/             photo card drawing
     data/              database reads
   components/          shared UI
 supabase/migrations/   schema, RLS policies and functions
