@@ -67,10 +67,9 @@ export function shortTime(t: string | null): string {
 }
 
 /** Whole days from today (local) until `start`. Negative once started. */
-export function daysUntil(start: string | null): number | null {
+export function daysUntil(start: string | null, now: Date = new Date()): number | null {
   if (!start) return null;
   const { y, m, day } = parseDate(start);
-  const now = new Date();
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((Date.UTC(y, m, day) - today) / 86_400_000);
 }
