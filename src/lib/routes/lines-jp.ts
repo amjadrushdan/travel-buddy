@@ -44,6 +44,15 @@ const LINES: Record<string, Line> = {
   "北陸新幹線": { en: "Hokuriku Shinkansen" },
   "上越新幹線": { en: "Joetsu Shinkansen" },
   "山陽新幹線": { en: "Sanyo Shinkansen" },
+  // Airport and named express trains (need a ticket on top of Suica)
+  "はるか": { en: "Haruka (Kansai Airport express)" },
+  "成田エクスプレス": { en: "Narita Express" },
+  "スカイライナー": { en: "Keisei Skyliner" },
+  "ラピート": { en: "Nankai Rapi:t" },
+  "ロマンスカー": { en: "Odakyu Romancecar" },
+  // Kansai private railways (their 特急 needs no extra ticket)
+  "京阪本線": { en: "Keihan Main Line", code: "KH" },
+  "阪急京都線": { en: "Hankyu Kyoto Line", code: "HK" },
   // Other Tokyo-area railways
   "ゆりかもめ": { en: "Yurikamome", code: "U" },
   "りんかい線": { en: "Rinkai Line", code: "R" },

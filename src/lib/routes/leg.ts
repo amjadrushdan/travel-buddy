@@ -1,6 +1,7 @@
 // Which way of getting there a saved leg shows, and when to leave. Pure: used by the server
 // (to decide whether a train check is worth an API call) and by the app (to draw the leg).
 
+import { englishLine } from "./lines-jp";
 import { matchStay, moved, type StayPoint } from "./stay-match";
 import type { SavedLeg, Step } from "./types";
 
@@ -116,8 +117,10 @@ export function stayMoved(
 }
 
 // Trains an IC card (Suica, ICOCA, Kitaca…) can't pay for on its own: they need a ticket.
-// Navitime: superexpress = Shinkansen, ultraexpress = limited express (特急). Google: high_speed
-// and long_distance trains. Names catch the rest (and routes saved before vehicles were kept).
+// Navitime: superexpress = Shinkansen, ultraexpress = paid limited express (JR 特急, Kintetsu…).
+// Private railways' own 特急 (Keihan, Hankyu, Keisei…) run at the normal fare: Navitime marks
+// them rapid_train, so "特急" in a name is not a reason on its own. Google: high_speed and
+// long_distance trains. Names catch bullet trains and named paid services.
 const TICKET_VEHICLES = new Set([
   "superexpress_train",
   "ultraexpress_train",
@@ -127,7 +130,7 @@ const TICKET_VEHICLES = new Set([
   "long_distance_train",
 ]);
 const TICKET_NAMES =
-  /新幹線|shinkansen|特急|limited express|はるか|haruka|成田エクスプレス|narita express|n'ex|スカイライナー|skyliner|ラピート|rapi:t|ロマンスカー|romancecar|ライナー|\bliner\b/i;
+  /新幹線|shinkansen|はるか|haruka|成田エクスプレス|narita express|n'ex|スカイライナー|skyliner|ラピート|rapi:t|ロマンスカー|romancecar|しまかぜ|ひのとり|アーバンライナー|近鉄特急/i;
 
 /** The ride needs a ticket of its own (bullet train, limited express, reserved liner). */
 export function needsTicket(step: Step): boolean {
@@ -166,7 +169,12 @@ export function daySpend(legs: (Pick<SavedLeg, "choice" | "walk_min" | "transit"
     const s = shownAs(l);
     if (s === "transit") {
       const ticketed = (l.transit?.steps ?? []).filter(needsTicket);
-      for (const r of ticketed) if (r.k === "ride" && !out.ticketRides.includes(r.line)) out.ticketRides.push(r.line);
+      for (const r of ticketed) {
+        if (r.k !== "ride") continue;
+        // English name for the label, like the timeline shows.
+        const name = /[぀-ヿ一-鿿]/.test(r.line) ? englishLine(r.line).en : r.line;
+        if (!out.ticketRides.includes(name)) out.ticketRides.push(name);
+      }
       const f = l.transit?.fare;
       if (f == null) out.unknown++;
       else if (f > 0) add(ticketed.length ? out.tickets : out.suica, l.transit?.currency ?? null, f);
